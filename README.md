@@ -16,14 +16,15 @@ bench/files.pml      a server for the directory "site"
 
 ## To use it
 
-It needs the branch `latest` of PML, which has the sockets and the tasks (`lib/tasks.pml`). `PML_PATH` is the directory
-of PML, which contains `lib`, and is not needed after `make install` in PML.
+It needs the branch `latest` of PML, which has the sockets and the tasks (`lib/tasks.pml`), installed with `make bin lib` and
+`sudo make install`.
 
 ```
-export PML_PATH=../pml
-pml -c bench/files.pml -o files && ./files     # http://localhost:8080
-sh test.sh                                     # all the tests
+make run      # http://localhost:8080, with the files of the directory "site"
+make test     # all the tests
 ```
+
+Without installing PML: `make PML=../pml/_build/default/src/pml.exe PML_PATH=../pml`.
 
 `file_in root` follows the symbolic links of the directory, and `file_with Refuse_links root` refuses them. On Windows, another program could
 put a link in the directory between the test and the opening.
