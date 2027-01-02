@@ -281,15 +281,19 @@ val error_page : uint64 ⇒ response = fun s {
   { status = s, kind = "text/plain", body = concat (decimal s :: " " :: reason s :: "\n" :: []), more = "" } }
 val redirect : str ⇒ response = fun s { { error_page 301u64 with more = concat ("\r\nLocation: " :: s :: []) } }
 
-// A page, or the file [path] in the directory [root], which has no '/' at the end.
-type answer = [ Page of response ; File of { root : str ; path : safe_path } ]
+// A page, or the file [path] in the directory [root], which has no '/' at the end. The symbolic links in this directory are followed, even
+// to a file outside of it, or they are as if they did not exist.
+type links = [ Follow_links ; Refuse_links ]
+type file_answer = { root : str ; path : safe_path ; links : links }
+type answer = [ Page of response ; File of file_answer ]
 // The file that a client asks. The one of a directory is index.html.
-val file_in : str ⇒ request ⇒ answer = fun root q {
+val file_with : links ⇒ str ⇒ request ⇒ answer = fun links root q {
   let reads : bool = q.only_header || str_equal q.method "GET";
   if not reads { Page[{ error_page 405u64 with more = "\r\nAllow: GET, HEAD" }] } else {
   let p = q.path; let n = length p;
   let p = if at p (n - 1u64) =?₈ '/' { concat (p :: "index.html" :: []) } else { p };
-  if safe p { File[{ root = root, path = p }] } else { Page[error_page 404u64] } } }
+  if safe p { File[{ root = root, path = p, links = links }] } else { Page[error_page 404u64] } } }
+val file_in : str ⇒ request ⇒ answer = file_with Follow_links
 
 // The header of a response with [n] bytes.
 val write_header : bool ⇒ uint64 ⇒ str ⇒ uint64 ⇒ str ⇒ str = fun keep status kind n more {

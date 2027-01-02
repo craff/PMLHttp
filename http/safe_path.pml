@@ -1,5 +1,5 @@
 // The name of a file asked by a client: it cannot leave the directory which is served, except by a link in this
-// directory.
+// directory: see http/no_links.pml.
 include lib.bool
 include lib.option
 include lib.list

@@ -21,6 +21,7 @@ include lib.poll
 include lib.scheduler
 include lib.tasks
 include http.parser
+include http.no_links
 include lib.time
 include lib.stop
 include lib.date
@@ -139,11 +140,11 @@ val send_both : out → connection → str → fd → uint64 → uint64 → fail
 val send_both : out → connection → str → fd → uint64 → uint64 → fails⟨task_error⟩ →ꜝ out = send_filled
 #endif
 
-// There is no file [name]. The address of a directory needs a '/' at the end, for the links in its page.
-val no_file : request ⇒ str →ꜝ response = fun q name {
+// There is no file [name], or it is a link that is refused. The address of a directory needs a '/' at the end, for the links in its page.
+val no_file : request ⇒ file_answer →ꜝ response = fun q a {
   let slash : bool = at q.path (length q.path - 1u64) =?₈ '/';
   if slash { error_page 404u64 } else {
-  if is_directory name {
+  if (case a.links { Follow_links → is_directory (concat (a.root :: a.path :: [])) | Refuse_links → is_directory_without_links a.root a.path }) {
     redirect (concat (q.target :: "/" :: (if length q.query =? 0u64 { "" } else { "?" }) :: q.query :: []))
   } else { error_page 404u64 } } }
 
@@ -171,19 +172,18 @@ val send_whole : out → connection → request → str → fd → uint64 → fa
       send_part out c q name f 206u64 p.from p.size more fail } }
 
 type opening = [ Opened of fd ; Refused_file of io_error ]
-// A link is followed, even to a file outside of the directory.
 val respond : out → connection → request → answer → fails⟨task_error⟩ →ꜝ out = fun out c q a fail {
   case a {
     Page[r] → send_page out c q.only_header q.keep r fail
     File[a] →
       let name = concat (a.root :: a.path :: []);
-      let r : opening = catch_io (fun fail { Opened[open_regular name fail] }) (fun e { Refused_file[e] });
+      let r : opening = catch_io (fun fail { Opened[case a.links { Follow_links → open_regular name fail | Refuse_links → open_without_links a.root a.path fail }] }) (fun e { Refused_file[e] });
       case r {
         Refused_file[e] →
-          send_page out c q.only_header q.keep (if is_no_file e { no_file q name } else { error_page 503u64 }) fail
+          send_page out c q.only_header q.keep (if is_no_file e { no_file q a } else { error_page 503u64 }) fail
         Opened[f]       →
           case catch_io (fun fail { some (file_size f fail) }) (fun e { None }) {
-            None    → close_file f; send_page out c q.only_header q.keep (no_file q name) fail
+            None    → close_file f; send_page out c q.only_header q.keep (no_file q a) fail
             Some[n] → let out = send_whole out c q name f n (fun e { close_file f; fail e }); close_file f; out } } } }
 
 // The [n] bytes that follow. The pieces that are already received are in [l], the last one first.

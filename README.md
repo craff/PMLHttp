@@ -9,6 +9,7 @@ body or with chunks, several threads, a limit for the time and the size, and a c
 ```
 http/parser.pml      the requests and the headers
 http/safe_path.pml   the names of files: no request can leave the directory
+http/no_links.pml    the files of a directory whose symbolic links are refused
 http/server.pml      the clients, the answers and the files
 bench/files.pml      a server for the directory "site"
 ```
@@ -23,6 +24,9 @@ export PML_PATH=../pml
 pml -c bench/files.pml -o files && ./files     # http://localhost:8080
 sh test.sh                                     # all the tests
 ```
+
+`file_in root` follows the symbolic links of the directory, and `file_with Refuse_links root` refuses them. On Windows, another program could
+put a link in the directory between the test and the opening.
 
 ## Branches
 
